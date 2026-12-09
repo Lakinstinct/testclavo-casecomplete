@@ -16,7 +16,7 @@ public class PwFixture : Form {
         pw = new TextBox { Left = 20, Top = 60, Width = 360, UseSystemPasswordChar = true };
         this.Controls.Add(normal);
         this.Controls.Add(pw);
-        pw.Focus();
+        this.Shown += (s, e) => { pw.Focus(); };  // Focus() in ctor doesn't stick
     }
     protected override void OnFormClosing(FormClosingEventArgs e) {
         File.WriteAllText(logPath, "normal=[" + normal.Text + "] password_len=" + pw.Text.Length);

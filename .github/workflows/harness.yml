@@ -48,6 +48,14 @@ jobs:
           }
           "model_ready=$ok after_s=$($i*5)"
           if (-not $ok) { throw "llama-server never became healthy" }
+      - name: Start screen recorder
+        shell: pwsh
+        run: |
+          if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) { choco install ffmpeg --yes --no-progress }
+          $ff = (Get-Command ffmpeg).Source
+          New-Item -ItemType Directory -Force harness-out | Out-Null
+          $r = Start-Process -FilePath $ff -ArgumentList '-y','-f','gdigrab','-framerate','10','-i','desktop','-c:v','libx264','-preset','ultrafast','-crf','28','harness-out\screen.mkv' -PassThru -WindowStyle Hidden
+          $r.Id | Out-File harness-out\recorder.pid
       - name: Run harness driver
         shell: pwsh
         run: |
@@ -55,6 +63,16 @@ jobs:
           $p = Start-Process -FilePath "harness\AutoHotkey64.exe" -ArgumentList "harness\drive.ahk","$PWD\harness-out","$PWD" -PassThru
           if (-not $p.WaitForExit(900000)) { $p.Kill(); throw "driver timed out" }
           Get-Content harness-out\harness.log
+      - name: Stop screen recorder and make mp4
+        if: always()
+        shell: pwsh
+        run: |
+          $pidFile = 'harness-out\recorder.pid'
+          if (Test-Path $pidFile) { Stop-Process -Id ([int](Get-Content $pidFile)) -Force -ErrorAction SilentlyContinue }
+          Start-Sleep 3
+          $ff = (Get-Command ffmpeg).Source
+          if (Test-Path harness-out\screen.mkv) { & $ff -y -i harness-out\screen.mkv -c:v libx264 -preset veryfast -crf 26 harness-out\screen.mp4 2>&1 | Select-Object -Last 2 }
+          Get-ChildItem harness-out\screen.* | Select-Object Name,Length | Format-Table
       - name: Collect events.db
         if: always()
         shell: pwsh
