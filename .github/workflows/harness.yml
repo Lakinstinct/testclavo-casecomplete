@@ -1,0 +1,65 @@
+name: Harness
+
+# Uniform ghost-text measurement harness (testclavo): build, launch, Notepad,
+# password fixture, real Edge textarea, latency + RAM + events.db evidence.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build
+        run: cargo build --release -p cc-app
+      - name: Build password fixture
+        shell: pwsh
+        run: |
+          $csc = "C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          & $csc /nologo /target:winexe /out:harness\pwfixture.exe harness\pwfixture.cs
+      - name: Get AutoHotkey portable
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://www.autohotkey.com/download/ahk-v2.zip -OutFile ahk.zip
+          Expand-Archive ahk.zip ahk
+          Copy-Item ahk\AutoHotkey64.exe harness\AutoHotkey64.exe
+      - name: Launch CaseComplete
+        shell: pwsh
+        run: |
+          $env:CC_MODEL = "smollm2-360m"
+          $env:CC_CONSOLE = "1"
+          Start-Process -FilePath "target\release\casecomplete.exe" -WorkingDirectory (Get-Location)
+          Start-Sleep 5
+          Get-Process casecomplete -ErrorAction SilentlyContinue | Select-Object Name,Id | Format-Table
+      - name: Run harness driver
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force harness-out | Out-Null
+          $p = Start-Process -FilePath "harness\AutoHotkey64.exe" -ArgumentList "harness\drive.ahk","$PWD\harness-out","$PWD" -PassThru
+          if (-not $p.WaitForExit(900000)) { $p.Kill(); throw "driver timed out" }
+          Get-Content harness-out\harness.log
+      - name: Collect events.db
+        shell: pwsh
+        run: python harness\collect.py harness-out\events.tsv
+      - name: RAM usage
+        shell: pwsh
+        run: |
+          Get-Process casecomplete,llama-server -ErrorAction SilentlyContinue |
+            Select-Object Name,@{n='WorkingSetMB';e={[int]($_.WorkingSet64/1MB)}},@{n='PrivateMB';e={[int]($_.PrivateMemorySize64/1MB)}} |
+            Format-Table | Out-String | Tee-Object harness-out\ram.txt
+      - name: Logs
+        shell: pwsh
+        if: always()
+        run: |
+          Copy-Item "$env:LOCALAPPDATA\CaseComplete\casecomplete.log" harness-out\ -ErrorAction SilentlyContinue
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: harness-out
+          path: harness-out
