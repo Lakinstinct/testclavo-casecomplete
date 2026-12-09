@@ -98,6 +98,12 @@ CloseWin "PwFixture"
 Sleep 1000
 
 ; ---------- 3. Edge textarea ----------
+; keep the recording clear: hide console windows (CC_CONSOLE trace, shells)
+; so they cannot cover the Edge ghost overlay
+for cls in ["ahk_class ConsoleWindowClass", "ahk_class CASCADIA_HOSTING_WINDOW_CLASS"]
+    for hwnd in WinGetList(cls)
+        try WinMinimize("ahk_id " hwnd)
+Sleep 500
 Run 'msedge.exe --no-first-run --no-default-browser-check --disable-features=msEdgeFirstRun --new-window "file:///' StrReplace(ws "\harness\field.html", "\", "/") '"'
 try WinWaitActive "harness-field", , 20
 catch
