@@ -79,13 +79,10 @@ log("notepad_accept_grew=" accepted " typed_len=" StrLen(Typed1) " final_len=" S
 FileAppend(npText, res "\notepad-text.txt")
 CloseWin "ahk_exe notepad.exe"
 Sleep 800
+try ProcessClose "notepad.exe"  ; no save prompt
+Sleep 500
+Sleep 800
 ; discard save prompt if any
-if WinExist("ahk_exe notepad.exe") {
-    WinActivate
-    Send "{Tab}{Enter}"
-    Sleep 500
-}
-
 ; ---------- 2. Password field ----------
 Run ws "\harness\pwfixture.exe " res "\pwfixture.txt"
 try WinWaitActive "PwFixture", , 10
@@ -101,7 +98,7 @@ CloseWin "PwFixture"
 Sleep 1000
 
 ; ---------- 3. Edge textarea ----------
-Run 'msedge.exe --new-window "file:///' StrReplace(ws "\harness\field.html", "\", "/") '"'
+Run 'msedge.exe --no-first-run --no-default-browser-check --disable-features=msEdgeFirstRun --new-window "file:///' StrReplace(ws "\harness\field.html", "\", "/") '"'
 try WinWaitActive "harness-field", , 20
 catch
     log("WARN: edge wait timed out")
