@@ -26,8 +26,8 @@ jobs:
       - name: Get AutoHotkey portable
         shell: pwsh
         run: |
-          Invoke-WebRequest https://www.autohotkey.com/download/ahk-v2.zip -OutFile ahk.zip
-          Expand-Archive ahk.zip ahk
+          Invoke-WebRequest https://github.com/AutoHotkey/AutoHotkey/releases/download/v2.0.19/AutoHotkey_2.0.19.zip -OutFile ahk.zip
+          Expand-Archive -Force ahk.zip -DestinationPath ahk
           Copy-Item ahk\AutoHotkey64.exe harness\AutoHotkey64.exe
       - name: Launch CaseComplete
         shell: pwsh
