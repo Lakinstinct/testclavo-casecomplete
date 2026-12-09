@@ -34,6 +34,7 @@ jobs:
         run: |
           $env:CC_MODEL = "smollm2-360m"
           $env:CC_CONSOLE = "1"
+          $env:CC_ACCEPT_INJECTED = "1"  # lets the AHK harness drive the app (its hook ignores injected keys otherwise)
           Start-Process -FilePath "target\release\casecomplete.exe" -WorkingDirectory (Get-Location)
           Start-Sleep 5
           Get-Process casecomplete -ErrorAction SilentlyContinue | Select-Object Name,Id | Format-Table
@@ -70,6 +71,7 @@ jobs:
         if: always()
         run: |
           Copy-Item "$env:LOCALAPPDATA\CaseComplete\casecomplete.log" harness-out\ -ErrorAction SilentlyContinue
+          Get-ChildItem "$env:LOCALAPPDATA\CaseComplete" -Recurse -File -ErrorAction SilentlyContinue | Select-Object FullName,Length | Out-String
       - uses: actions/upload-artifact@v4
         if: always()
         with:
