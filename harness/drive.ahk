@@ -32,7 +32,13 @@ TypeText(text) {
     SendText text
 }
 
-; ---------- readiness: model + server up ----------
+CloseWin(title) {
+    try WinClose title, , 3
+    catch
+        log("close failed: " title)
+}
+
+; ---------- readiness: model answering ----------
 t0 := A_TickCount
 ready := false
 while (A_TickCount - t0 < 600000) {
@@ -40,16 +46,15 @@ while (A_TickCount - t0 < 600000) {
         ready := true
         break
     }
-    Sleep 2000
 }
 log("server_ready=" ready " after_ms=" (A_TickCount - t0))
-if !ready
-    log("WARN: llama-server never appeared")
-Sleep 15000  ; settle: model load
+Sleep 5000
 
 ; ---------- 1. Notepad ----------
 Run "notepad.exe"
-WinWaitActive "ahk_exe notepad.exe", , 15
+try WinWaitActive "ahk_exe notepad.exe", , 15
+catch
+    log("WARN: notepad window wait timed out")
 Sleep 1000
 Send "{Esc}"  ; dismiss Win11 tip popups before typing
 Sleep 500
@@ -72,7 +77,7 @@ if (npText = "")
 accepted := (StrLen(npText) > StrLen(Typed1) + 5)
 log("notepad_accept_grew=" accepted " typed_len=" StrLen(Typed1) " final_len=" StrLen(npText))
 FileAppend(npText, res "\notepad-text.txt")
-WinClose "ahk_exe notepad.exe"
+CloseWin "ahk_exe notepad.exe"
 Sleep 800
 ; discard save prompt if any
 if WinExist("ahk_exe notepad.exe") {
@@ -83,19 +88,23 @@ if WinExist("ahk_exe notepad.exe") {
 
 ; ---------- 2. Password field ----------
 Run ws "\harness\pwfixture.exe " res "\pwfixture.txt"
-WinWaitActive "PwFixture", , 10
+try WinWaitActive "PwFixture", , 10
+catch
+    log("WARN: pwfixture wait timed out")
 Sleep 700
 TypeText("hunter22")
 Sleep 4000
 pwSeen := WinExist("ahk_class CaseComplete.Overlay") ? 1 : 0
 log("password_overlay_seen=" pwSeen)
 Shot("cc-password")
-WinClose "PwFixture"
+CloseWin "PwFixture"
 Sleep 1000
 
 ; ---------- 3. Edge textarea ----------
 Run 'msedge.exe --new-window "file:///' StrReplace(ws "\harness\field.html", "\", "/") '"'
-WinWaitActive "harness-field", , 20
+try WinWaitActive "harness-field", , 20
+catch
+    log("WARN: edge wait timed out")
 Sleep 2500
 TypeText("Hi Sarah, thanks for sending the revised contract. I reviewed the payment terms and they look good to ")
 t0 := A_TickCount
@@ -108,8 +117,6 @@ if lat >= 0 {
     Sleep 1200
     Shot("cc-edge-accepted")
 }
-WinClose "harness-field"
-Sleep 500
-
 log("harness_done=1")
+CloseWin "harness-field"
 ExitApp

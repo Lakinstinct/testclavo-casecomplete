@@ -37,6 +37,16 @@ jobs:
           Start-Process -FilePath "target\release\casecomplete.exe" -WorkingDirectory (Get-Location)
           Start-Sleep 5
           Get-Process casecomplete -ErrorAction SilentlyContinue | Select-Object Name,Id | Format-Table
+      - name: Wait for model ready
+        shell: pwsh
+        run: |
+          $ok = $false
+          for ($i = 0; $i -lt 120; $i++) {
+            try { $r = Invoke-WebRequest -Uri http://127.0.0.1:8089/health -TimeoutSec 5 -UseBasicParsing; if ($r.StatusCode -eq 200) { $ok = $true; break } } catch {}
+            Start-Sleep 5
+          }
+          "model_ready=$ok after_s=$($i*5)"
+          if (-not $ok) { throw "llama-server never became healthy" }
       - name: Run harness driver
         shell: pwsh
         run: |
@@ -45,9 +55,11 @@ jobs:
           if (-not $p.WaitForExit(900000)) { $p.Kill(); throw "driver timed out" }
           Get-Content harness-out\harness.log
       - name: Collect events.db
+        if: always()
         shell: pwsh
         run: python harness\collect.py harness-out\events.tsv
       - name: RAM usage
+        if: always()
         shell: pwsh
         run: |
           Get-Process casecomplete,llama-server -ErrorAction SilentlyContinue |
