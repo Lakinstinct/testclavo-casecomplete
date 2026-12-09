@@ -54,7 +54,7 @@ jobs:
           if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) { choco install ffmpeg --yes --no-progress }
           $ff = (Get-Command ffmpeg).Source
           New-Item -ItemType Directory -Force harness-out | Out-Null
-          $r = Start-Process -FilePath $ff -ArgumentList '-y','-f','gdigrab','-framerate','10','-i','desktop','-c:v','libx264','-preset','ultrafast','-crf','28','harness-out\screen.mkv' -PassThru -WindowStyle Hidden
+          $r = Start-Process -FilePath $ff -ArgumentList '-y','-f','gdigrab','-framerate','10','-t','150','-i','desktop','-c:v','libx264','-preset','ultrafast','-crf','28','harness-out\screen.mkv' -PassThru -WindowStyle Hidden
           $r.Id | Out-File harness-out\recorder.pid
       - name: Run harness driver
         shell: pwsh
@@ -68,8 +68,11 @@ jobs:
         shell: pwsh
         run: |
           $pidFile = 'harness-out\recorder.pid'
-          if (Test-Path $pidFile) { Stop-Process -Id ([int](Get-Content $pidFile)) -Force -ErrorAction SilentlyContinue }
-          Start-Sleep 3
+          if (Test-Path $pidFile) {
+            $rp = Get-Process -Id ([int](Get-Content $pidFile)) -ErrorAction SilentlyContinue
+            if ($rp) { if (-not $rp.WaitForExit(140000)) { $rp.Kill() } }  # let ffmpeg finalize (-t 150 cap)
+          }
+          Start-Sleep 2
           $ff = (Get-Command ffmpeg).Source
           if (Test-Path harness-out\screen.mkv) { & $ff -y -i harness-out\screen.mkv -c:v libx264 -preset veryfast -crf 26 harness-out\screen.mp4 2>&1 | Select-Object -Last 2 }
           Get-ChildItem harness-out\screen.* | Select-Object Name,Length | Format-Table
