@@ -1,3 +1,40 @@
+# Clavo measurement fork — CaseComplete results
+
+> **Measurement fork with a uniform harness.** Upstream: [drknowhow/casecomplete](https://github.com/drknowhow/casecomplete), MIT (LICENSE intact, attribution required and given). Runs a uniform ghost-text measurement harness on free GitHub Windows runners for the Clavo auto-detect ghost bar. MIT, so code is **copyable into Clavo with attribution**.
+
+## Verdict for Clavo
+**Best code to borrow.** Inline grey ghost overlay, local llama.cpp sidecar, personal dictionary + autocorrect learning, clean Rust workspace. The overlay (`CaseComplete.Overlay`), correction engine and learning store are the reference implementation for Clavo's ghost bar.
+
+## Measured — GitHub Actions `windows-latest`, 2026-12-09
+
+| Metric | Result |
+| --- | --- |
+| Ghost style | Inline grey overlay at the caret |
+| Keystroke → overlay (Notepad / Edge) | 547 ms / 656 ms |
+| Keystroke → first token (Notepad / Edge) | 197 ms / 349 ms |
+| Accepted completion | " me." (logged, 197/349 ms) |
+| RAM | casecomplete 88 MB + llama-server 457 MB ≈ 545 MB (SmolLM2 360M) |
+| Password field | Skipped correctly (`password_overlay_seen=0`; normal field works, password len 8) |
+| Harness runs | 48273171515, 48275080947, 48277405199, 48281026581, Edge-capture 48358053433 (branch v20261209-edge-capture) |
+
+## Evidence
+- Screen recordings in Drive folder "Instinct - Work": `casecomplete-harness-screen-record-full.mp4` (150 s; Notepad ghost verified ~12 s; console latency trace legible). Edge ghost: `casecomplete-harness-edge-ghost-visible.mp4` (run 48358053433, consoles minimized): grey " me." ghost verified in the Edge textarea at ~35.9 s, accepted, then the next grey ghost; `cc-edge-ghost.png` + `cc-edge-accepted.png` screenshots.
+- Harness: `harness/drive.ahk` (AHK v2 driver), `harness/pwfixture.cs` (password-field fixture), `harness/field.html` (Edge textarea), `harness/collect.py` (results). Dispatch `harness.yml` to reproduce. Needs `CC_ACCEPT_INJECTED=1` for SendInput-driven typing.
+
+## How it learns
+- **Personal dictionary** (`dictionary.txt`): words never corrected. Dashboard "Your words" page: add and remove words (`POST /api/words`).
+- **Autocorrect pairs**: add/delete typo → fix pairs from the dashboard (`/api/autocorrect`).
+- **Auto-demotion**: undo the same rule's fix repeatedly and it becomes suggest-only; shown on the Insights page ("Rule X is suggest-only after N undos"). There is **no manual mute/unmute button** — muting happens only through undo-driven auto-demotion.
+- All learning stays local (SQLite `events.db`).
+
+## Updates
+- 2026-12-09: full measurement; screen-recorded harness; Edge-capture fix on branch `v20261209-edge-capture` (console windows minimized before the Edge section so the ghost is visible in the recording).
+
+---
+*Owner: Lakshan I R · Co-developer & idea brain: lakshanir · Upstream © drknowhow, MIT.*
+
+---
+
 <p align="center">
   <a href="https://github.com/drknowhow/casecomplete"><img src="docs/brand/banner.svg" alt="CaseComplete. Just type." width="100%"></a>
 </p>
